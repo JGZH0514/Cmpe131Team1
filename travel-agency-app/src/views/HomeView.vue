@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import SearchPanel from '../components/SearchPanel.vue'
 import FlightList from '../components/FlightList.vue'
 import HotelList from '../components/HotelList.vue'
@@ -8,6 +9,8 @@ import SummaryPanel from '../components/SummaryPanel.vue'
 import { useSearch } from '../composables/useSearch.js'
 import { useBooking } from '../composables/useBooking.js'
 import { useAuth } from '../composables/useAuth.js'
+import { useEditMode } from '../composables/useEditMode.js'
+import { bookingService } from '../services/bookingService.js'
 
 const { searchParams, results, loading, errors, hasSearched, search, resetSearch } = useSearch()
 const {
@@ -27,6 +30,8 @@ const {
   book,
 } = useBooking()
 const { isAuthenticated, userEmail } = useAuth()
+const { isEditMode, editBookingId, editingBooking, clearEdit, deriveSearchParams } = useEditMode()
+const router = useRouter()
 
 const activeTab = ref('flights')
 
@@ -36,6 +41,13 @@ const tabs = [
   { key: 'activities', label: 'Activities', icon: '🎯' },
 ]
 
+onMounted(() => {
+  if (isEditMode.value && editingBooking.value) {
+    Object.assign(searchParams, deriveSearchParams(editingBooking.value))
+    search()
+  }
+})
+
 function handleSearch() {
   search()
   clearSelections()
@@ -43,6 +55,27 @@ function handleSearch() {
 
 function handleBook() {
   book(searchParams)
+}
+
+async function handleUpdate() {
+  const oldBookingId = editBookingId.value
+  await book(searchParams)
+  if (bookingResult.value && !bookingError.value) {
+    try {
+      await bookingService.deleteBooking(oldBookingId)
+    } catch (e) {
+      console.warn('Could not delete old booking:', e.message)
+    }
+    clearEdit()
+    router.push({ name: 'trips' })
+  }
+}
+
+function handleCancelEdit() {
+  clearEdit()
+  resetSearch()
+  clearSelections()
+  router.push({ name: 'trips' })
 }
 
 function handleClear() {
@@ -63,7 +96,7 @@ function handleClear() {
     />
 
     <!-- Main Content -->
-    <div class="main-content" :class="{ 'main-content--searched': hasSearched }">
+    <div class="main-content" :class="{ 'main-content--searched': hasSearched, 'main-content--editing': hasSearched && isEditMode }">
       <!-- Welcome / Hero -->
       <div v-if="!hasSearched" class="hero">
         <div class="hero__inner">
@@ -83,8 +116,15 @@ function handleClear() {
         </div>
       </div>
 
-      <!-- Results layout -->
-      <div v-else class="results-layout">
+      <template v-else>
+        <!-- Edit mode banner -->
+        <div v-if="isEditMode" class="edit-mode-banner">
+          <span>Editing Booking #{{ editBookingId }}</span>
+          <button class="edit-mode-banner__cancel" @click="handleCancelEdit">Cancel Edit</button>
+        </div>
+
+        <!-- Results layout -->
+        <div class="results-layout">
         <!-- Left: Tabbed panels -->
         <div class="results-main">
           <!-- Tabs -->
@@ -175,10 +215,13 @@ function handleClear() {
           :booking-error="bookingError"
           :is-authenticated="isAuthenticated"
           :user-email="userEmail"
-          @book="handleBook"
+          @book="isEditMode ? handleUpdate() : handleBook()"
+          :is-edit-mode="isEditMode"
+          :edit-booking-id="editBookingId"
           @clear="clearSelections"
         />
-      </div>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -352,5 +395,40 @@ function handleClear() {
   color: var(--color-text);
   border-bottom: 1px solid var(--color-border);
   background: #fafcff;
+}
+
+/* Edit mode banner */
+.edit-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1.25rem;
+  background: #fff8e1;
+  border-bottom: 2px solid #f59e0b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #92400e;
+  flex-shrink: 0;
+}
+
+.edit-mode-banner__cancel {
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  border: 1.5px solid #92400e;
+  background: transparent;
+  color: #92400e;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.edit-mode-banner__cancel:hover {
+  background: #92400e;
+  color: #fff;
+}
+
+.main-content--editing .results-layout {
+  height: calc(100vh - 56px - 90px - 44px);
 }
 </style>

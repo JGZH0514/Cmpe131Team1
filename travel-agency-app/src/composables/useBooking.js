@@ -107,6 +107,28 @@ export function useBooking() {
     }
   }
 
+  async function updateBooking(bookingId, editingBooking, searchParams) {  
+    if (!hasSelections.value) return
+    isBooking.value = true
+    bookingError.value = null
+    bookingResult.value = null
+    try {
+      const result = await bookingService.updateBooking({
+        bookingId,
+        editingBooking,
+        searchParams: { ...searchParams },
+        selectedFlight: selectedFlight.value,
+        selectedReturnFlight: selectedReturnFlight.value,
+        selectedHotel: selectedHotel.value,
+      })
+      bookingResult.value = result
+    } catch (e) {
+      bookingError.value = e.message
+    } finally {
+      isBooking.value = false
+    }
+  }
+
   return {
     selectedFlight,
     selectedReturnFlight,
@@ -124,5 +146,6 @@ export function useBooking() {
     isActivitySelected,
     clearSelections,
     book,
+    updateBooking,  
   }
 }

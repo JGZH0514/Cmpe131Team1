@@ -1,10 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { tenantConfig } from '../config/tenantConfig.js'
 import { bookingService } from '../services/bookingService.js'
 import { useAuth } from '../composables/useAuth.js'
+import { useEditMode } from '../composables/useEditMode.js'
 
 const { userId, userEmail } = useAuth()
+const { startEdit } = useEditMode()
+const router = useRouter()
 
 const isLoading = ref(true)
 const errorMessage = ref('')
@@ -42,6 +46,11 @@ async function loadTrips() {
   }
 }
 
+function handleEditTrip(trip) {
+  startEdit(trip)
+  router.push({ name: 'home' })
+}
+
 onMounted(() => {
   loadTrips()
 })
@@ -71,7 +80,10 @@ onMounted(() => {
             <p class="trip-card__meta">Booking #{{ trip.bookingId }}</p>
             <h2 class="trip-card__title">{{ formatDate(trip.startDate) }} to {{ formatDate(trip.endDate) }}</h2>
           </div>
-          <div class="trip-card__pill">{{ trip.flightReservations.length }} flights · {{ trip.hotelReservations.length }} hotels</div>
+          <div class="trip-card__header-right">
+            <div class="trip-card__pill">{{ trip.flightReservations.length }} flights · {{ trip.hotelReservations.length }} hotels</div>
+            <button class="trip-card__edit-btn" @click="handleEditTrip(trip)">Edit</button>
+          </div>
         </div>
 
         <section class="trip-section">
@@ -203,6 +215,13 @@ onMounted(() => {
   font-size: 1.2rem;
 }
 
+.trip-card__header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
 .trip-card__pill {
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
@@ -211,6 +230,24 @@ onMounted(() => {
   font-size: 0.85rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.trip-card__edit-btn {
+  padding: 0.4rem 1rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--color-primary);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.trip-card__edit-btn:hover {
+  background: var(--color-primary);
+  color: #fff;
 }
 
 .trip-section + .trip-section {

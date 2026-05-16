@@ -18,6 +18,19 @@ function handleTripTypeChange() {
   }
 }
 
+function handleDepartureDateChange() {
+  if (!props.searchParams.fromDate) return
+  if (props.searchParams.tripType === 'ONEWAY') {
+    const next = new Date(props.searchParams.fromDate)
+    next.setDate(next.getDate() + 1)
+    props.searchParams.toDate = next.toISOString().split('T')[0]
+  } else if (props.searchParams.toDate && props.searchParams.toDate <= props.searchParams.fromDate) {
+    const next = new Date(props.searchParams.fromDate)
+    next.setDate(next.getDate() + 1)
+    props.searchParams.toDate = next.toISOString().split('T')[0]
+  }
+}
+
 function handleSearch() {
   validationError.value = ''
   try {
@@ -90,6 +103,7 @@ function handleClear() {
             class="field__input"
             type="date"
             :min="today"
+            @change="handleDepartureDateChange"
           />
         </div>
 

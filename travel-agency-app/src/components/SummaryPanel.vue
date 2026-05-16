@@ -12,6 +12,8 @@ const props = defineProps({
   bookingError: { type: String, default: null },
   isAuthenticated: { type: Boolean, default: false },
   userEmail: { type: String, default: '' },
+  isEditMode: { type: Boolean, default: false },
+  editBookingId: { type: Number, default: null },
 })
 
 const emit = defineEmits(['book', 'clear'])
@@ -154,14 +156,14 @@ const emit = defineEmits(['book', 'clear'])
           @click="emit('book')"
         >
           <span v-if="isBooking" class="spinner" />
-          <span v-else>🎫 Book Now</span>
+          <span v-else>{{ isEditMode ? '✏️ Update Booking' : '🎫 Book Now' }}</span>
         </button>
 
         <!-- Inline booking confirmation -->
         <div v-if="bookingResult" class="booking-confirmation">
           <div class="booking-confirmation__icon">✅</div>
           <div class="booking-confirmation__body">
-            <div class="booking-confirmation__title">Booking Confirmed!</div>
+            <div class="booking-confirmation__title">{{ isEditMode ? 'Booking Updated!' : 'Booking Confirmed!' }}</div>
             <div class="booking-confirmation__ref">Ref: <strong>{{ bookingResult.bookingReference }}</strong></div>
             <div class="booking-confirmation__sub">A confirmation email has been sent to you.</div>
           </div>

@@ -251,7 +251,25 @@ function inferAmenities(hotel) {
   return amenities.slice(0, 6)
 }
 
-function mapHotelFromApi(hotel, index, searchParams) {
+function latdistance(lat1, lon1, lat2, lon2) {
+  var R = 6371; // Radius of the earth in km
+  var dLat = deg2rad(lat2-lat1);  // deg2rad below
+  var dLon = deg2rad(lon2-lon1); 
+  var a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
+    Math.sin(dLon/2) * Math.sin(dLon/2)
+    ; 
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+  var d = R * c; // Distance in km
+  return d;
+}
+
+function deg2rad(deg) {
+  return deg * (Math.PI/180)
+}
+
+function mapHotelFromApi(hotel, index, searchParams, lat, lon) {
   const nights = calcNights(searchParams.fromDate, searchParams.toDate)
   const normalizedDestination = normalizeDestination(searchParams.destination)
   const totalPrice = getHotelTotalPrice(hotel)
@@ -264,11 +282,13 @@ function mapHotelFromApi(hotel, index, searchParams) {
     ) || 0
   )
 
+  const distance = latdistance(lat, lon, hotel.latitude, hotel.longitude)
+
   return {
     id: String(hotel.hotel_id ?? hotel.id ?? `HT-${index}`),
     name: hotel.hotel_name || hotel.hotel_name_trans || 'Hotel',
     location: normalizedDestination,
-    stars: Math.max(1, Math.min(5, Math.round(Number(hotel.class) || 3))),
+    stars: hotel.class ? Math.max(1, Math.min(5, Math.round(Number(hotel.class)))) : 0,
     pricePerNight: nightlyPrice,
     totalPrice: Math.round(totalPrice ?? nightlyPrice * nights),
     nights,
@@ -280,6 +300,7 @@ function mapHotelFromApi(hotel, index, searchParams) {
     roomType: hotel.urgency_room_msg || hotel.accommodation_type_name || 'Room',
     imageIndex: index % 5,
     imageUrl: hotel.max_photo_url || hotel.main_photo_url || null,
+    distance: distance,
   }
 }
 
@@ -295,15 +316,15 @@ async function searchHotelsViaApi(searchParams) {
     response = await axios.get(`${HOTEL_API_BASE_URL}/hotels/search`, {
       params: {
         page_number: 0,
-        dest_type: 'city',
-        dest_name,
+        dest_type: 'landmark',
+        dest_name: '9386', // javits center
         country_name,
         units: 'metric',
         children_number: Number(searchParams.children) || 0,
-        locale: 'en-gb',
+        locale: 'en-us',
         include_adjacency: true,
-        filter_by_currency: 'AED',
-        order_by: 'popularity',
+        filter_by_currency: 'USD',
+        order_by: 'distance',
         checkin_date: searchParams.fromDate,
         checkout_date: searchParams.toDate,
         room_number: 1,
@@ -324,7 +345,8 @@ async function searchHotelsViaApi(searchParams) {
   return extractHotelItems(response.data)
     .map((hotel, index) => mapHotelFromApi(hotel, index, searchParams))
     .filter((hotel) => hotel.pricePerNight > 0)
-    .sort((left, right) => left.pricePerNight - right.pricePerNight)
+    .filter((hotel) => hotel.stars >= 4.0)
+    .sort((left, right) => left.distance - right.distance)
 }
 
 export const hotelService = {

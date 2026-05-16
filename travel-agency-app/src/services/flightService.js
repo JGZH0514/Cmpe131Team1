@@ -245,12 +245,12 @@ async function searchFlightsViaApi(searchParams) {
     adults: adultCount,
     children: childCount,
     children_number: childCount,
-    locale: 'en-gb',
+    locale: 'en-us',
     page_number: 0,
-    currency: 'AED',
-    order_by: 'BEST',
+    currency: 'USD',
+    order_by: 'FASTEST',
     flight_type: isRoundTrip ? 'ROUNDTRIP' : 'ONEWAY',
-    cabin_class: 'ECONOMY',
+    cabin_class: 'BUSINESS',
   }
 
   if (isRoundTrip) {
@@ -277,7 +277,7 @@ async function searchFlightsViaApi(searchParams) {
       return extractFlightOffers(response.data)
         .map((offer, index) => mapOfferToFlight(offer, index, searchParams))
         .filter((flight) => flight && flight.totalPrice > 0)
-        .sort((left, right) => left.totalPrice - right.totalPrice)
+        .sort((left, right) => left.duration - right.duration)
     } catch (error) {
       lastError = error
       const canRetry = attempt < maxAttempts && isTimeoutError(error)

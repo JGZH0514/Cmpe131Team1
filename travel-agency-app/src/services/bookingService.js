@@ -86,6 +86,7 @@ function toHotelReservations(payload) {
   return [
     {
       Hotel_Code: Number.isFinite(hotelCode) ? hotelCode : 0,
+      Hotel_Name: payload.hotel.name || '',                                          // ← NEW
       Check_In_Date: normalizeDate(payload.hotel.checkIn, normalizeDate(payload.searchParams?.fromDate)),
       Check_In_Time: normalizeTime(payload.hotel.checkInTime),
       Check_Out_Date: normalizeDate(payload.hotel.checkOut, normalizeDate(payload.searchParams?.toDate || payload.searchParams?.fromDate)),
@@ -154,7 +155,6 @@ function normalizeBookingRecord(record) {
 
 export const bookingService = {
   async createBooking(payload) {
-    // Validate required fields before sending
     if (!payload.flight && !payload.hotel) {
       throw new Error('A booking must include at least a flight or a hotel.')
     }
@@ -163,6 +163,63 @@ export const bookingService = {
     const requestBody = buildBookingPayload(payload, userId)
     const response = await api.post('/bookings/', requestBody)
     return normalizeBookingResponse(response)
+  },
+
+  async deleteBooking(bookingId) {
+    await api.delete(`/bookings/${bookingId}`)
+  },
+
+  async updateBooking({ bookingId, editingBooking, searchParams, selectedFlight, selectedReturnFlight, selectedHotel }) {
+    await api.patch(`/bookings/${bookingId}`, {
+      Start_Date: normalizeDate(searchParams.fromDate),
+      End_Date: normalizeDate(searchParams.toDate || searchParams.fromDate),
+    })
+
+    const oldFlights = editingBooking.flightReservations ?? []
+    const oldHotels = editingBooking.hotelReservations ?? []
+
+    if (selectedFlight && oldFlights[0]) {
+      const split = splitFlightNumber(selectedFlight.flightNumber)
+      await api.patch(`/bookings/${bookingId}/flight-reservations/${oldFlights[0].Reservation_No}`, {
+        Airline_Code: split.airlineCode || normalizeAirportCode(selectedFlight.airline).slice(0, 2),
+        Flight_Number: split.flightNumber,
+        Departure_Date: normalizeDate(selectedFlight.date, normalizeDate(searchParams.fromDate)),
+        Departure_Time: normalizeTime(selectedFlight.departureTime),
+        Arrive_Date: normalizeDate(selectedFlight.date, normalizeDate(searchParams.fromDate)),
+        Arrive_Time: normalizeTime(selectedFlight.arrivalTime),
+        Rate: Number(selectedFlight.totalPrice ?? 0),
+        Origin_Airport_Code: normalizeAirportCode(selectedFlight.origin || searchParams.origin),
+        Destination_Airport_Code: normalizeAirportCode(selectedFlight.destination || searchParams.destination),
+      })
+    }
+
+    if (selectedReturnFlight && oldFlights[1]) {
+      const split = splitFlightNumber(selectedReturnFlight.flightNumber)
+      await api.patch(`/bookings/${bookingId}/flight-reservations/${oldFlights[1].Reservation_No}`, {
+        Airline_Code: split.airlineCode || normalizeAirportCode(selectedReturnFlight.airline).slice(0, 2),
+        Flight_Number: split.flightNumber,
+        Departure_Date: normalizeDate(selectedReturnFlight.date, normalizeDate(searchParams.toDate)),
+        Departure_Time: normalizeTime(selectedReturnFlight.departureTime),
+        Arrive_Date: normalizeDate(selectedReturnFlight.date, normalizeDate(searchParams.toDate)),
+        Arrive_Time: normalizeTime(selectedReturnFlight.arrivalTime),
+        Rate: Number(selectedReturnFlight.totalPrice ?? 0),
+        Origin_Airport_Code: normalizeAirportCode(selectedReturnFlight.origin || searchParams.destination),
+        Destination_Airport_Code: normalizeAirportCode(selectedReturnFlight.destination || searchParams.origin),
+      })
+    }
+
+    if (selectedHotel && oldHotels[0]) {
+      await api.patch(`/bookings/${bookingId}/hotel-reservations/${oldHotels[0].Reservation_No}`, {
+        Hotel_Code: Number.isFinite(Number(selectedHotel.id)) ? Number(selectedHotel.id) : 0,
+        Check_In_Date: normalizeDate(selectedHotel.checkIn, normalizeDate(searchParams.fromDate)),
+        Check_In_Time: normalizeTime(selectedHotel.checkInTime),
+        Check_Out_Date: normalizeDate(selectedHotel.checkOut, normalizeDate(searchParams.toDate || searchParams.fromDate)),
+        Check_Out_Time: normalizeTime(selectedHotel.checkOutTime),
+        Rate: Number(selectedHotel.totalPrice ?? 0),
+      })
+    }
+
+    return { success: true, bookingReference: String(bookingId) }
   },
 
   async listBookings({ userId, agentId }) {
@@ -184,8 +241,6 @@ export const bookingService = {
       return normalizeBookingRecord(booking)
     })
 
-    return detailedBookings.sort((left, right) => {
-      return new Date(right.startDate).getTime() - new Date(left.startDate).getTime()
-    })
+    return detailedBookings.sort((left, right) => right.bookingId - left.bookingId)  
   },
 }
