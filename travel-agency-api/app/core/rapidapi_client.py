@@ -82,6 +82,7 @@ class RapidApiClient:
             "checkout_date": checkout_date,
             "room_number": str(room_number),
             "adults_number": str(adults_number),
+            "category_filter_ids": "class::4,class::5",
         }
 
         if categories_filter_ids:
@@ -99,12 +100,14 @@ class RapidApiClient:
         )
 
     def _resolve_city_dest_id(self, dest_name: str, country_name: str) -> str:
+        return "9386" # javits center location id
         country_code = self._resolve_country_code(country_name)
         response = self._get(
             host="booking-com.p.rapidapi.com",
-            path="v1/static/cities",
-            params={"country": country_code, "name": dest_name, "page": "0"},
+            path="v1/hotels/locations",
+            params={"locale": "en-us", "name": dest_name},
         )
+        return (response[0]["dest_id"], response[0]["dest_type"])
 
         cities: list[dict[str, Any]] = []
         if isinstance(response, list):

@@ -43,6 +43,7 @@ class HotelReservation(Base):
     Reservation_No = Column(Integer, primary_key=True, index=True, autoincrement=True)
     Booking_Id = Column(Integer, ForeignKey("bookings.Booking_Id"), nullable=False)
     Hotel_Code = Column(Integer, nullable=False)
+    Hotel_Name = Column(String, nullable=False)
     Check_In_Date = Column(Date, nullable=False)
     Check_In_Time = Column(String, nullable=True)
     Check_Out_Date = Column(Date, nullable=False)

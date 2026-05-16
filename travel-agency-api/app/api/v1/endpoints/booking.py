@@ -26,7 +26,7 @@ def _exists(db: Session, sql: str, params: dict) -> bool:
     return db.execute(text(sql), params).scalar() is not None
 
 
-def _validate_hotel_code(db: Session, hotel_code: int) -> None:
+def _validate_hotel_code(db: Session, hotel_code: int, hotel_name: str = None) -> None:
     if _exists(
         db,
         "SELECT 1 FROM Hotel_Master WHERE Hotel_Code = :hotel_code LIMIT 1",
@@ -45,7 +45,7 @@ def _validate_hotel_code(db: Session, hotel_code: int) -> None:
             ),
             {
                 "hotel_code": hotel_code,
-                "hotel_name": f"Auto Hotel {hotel_code}",
+                "hotel_name": hotel_name or f"Auto Hotel {hotel_code}",
                 "city": "Unknown",
                 "country": "Unknown",
             },
@@ -241,11 +241,11 @@ def create_booking(booking: BookingCreate, db: Session = Depends(get_db)):
     db.flush()
 
     for hotel in booking.hotel_reservations:
-        _validate_hotel_code(db, hotel.Hotel_Code)
+        _validate_hotel_code(db, hotel.Hotel_Code, hotel.Hotel_Name)
         db.add(
             HotelReservation(
                 Booking_Id=db_booking.Booking_Id,
-                **hotel.model_dump(),
+                **hotel.model_dump(exclude={"Hotel_Name"}),
             )
         )
 

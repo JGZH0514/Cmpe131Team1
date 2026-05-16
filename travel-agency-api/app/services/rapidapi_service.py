@@ -94,6 +94,16 @@ class RapidApiService:
             return_date=return_date,
         )
 
+    def search_locations(
+        self,
+        name: str,
+        locale: str = "en-us",
+    ):
+        return self.rapidapi.search_locations(
+            name=name,
+            locale=locale,
+        )
+
     def search_rental_cars(
         self,
         pick_up_date: str,

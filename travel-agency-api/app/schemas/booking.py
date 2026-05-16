@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 class HotelReservationCreate(BaseModel):
     Hotel_Code: int
+    Hotel_Name: Optional[str] = None
     Check_In_Date: date
     Check_In_Time: Optional[str] = None
     Check_Out_Date: date
